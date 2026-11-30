@@ -384,6 +384,48 @@ class NW_Sec_Device(NW_Node):
         self.sec_modifier = sec_modifier
         self.covered_devices = covered_devices
 
+    def __init__(self, device_type, device_ip, metrics:dict, covered_devices = [], connections = []):
+        """
+        :type device_type: str
+        :type device_ip: list<int>
+        :type metrics: dict
+        :type covered_devices: list< tuple<ip:list<int>> >
+        :type connections: list< tuple< ip:list<int>, cost:int, bandwidth:int, connection_type:str > >
+
+        :param device_type: str that states what type of network-connected device is represented by this node
+        :param device_ip: a 4-element list consisting of integers between 0 and 255 (inclusive), acting as a unique identifier
+        :param metrics: a dictionary that contains the metrics of this security device
+        :param covered_devices: a list of tuples that contain the ip  address of another node covered by this security device
+        :param connections: a list of tuples that contain all info regarding a connection from this node to another node on the network
+        """
+        if type(device_type) != str:
+            raise TypeError('device_type should be a string')
+        if device_type not in NW_Sec_Device.DEVICE_TYPES:
+            raise ValueError('device_type must be an approved type')
+        if type(device_ip) != list:
+            raise TypeError('device_ip should be a list')
+        for byte in device_ip:
+            if type(byte) != int:
+                raise TypeError('device_ip bytes should be integers')
+            if byte < 0 or byte > 255:
+                raise ValueError('device_ip bytes must be between 0 and 255')
+        if type(metrics) != dict:
+            raise TypeError('metrics must be a dict')
+        if covered_devices is None:
+            covered_devices = []
+        if type(covered_devices) != list:
+            raise TypeError('covered_devices should be a list')
+        if connections is None:
+            connections = []
+        if type(connections) != list:
+            raise TypeError('connections should be a list')
+
+
+        NW_Node.__init__(self, device_type, device_ip, metrics, connections)
+        self.metrics = metrics
+        self.sec_modifier = self.metrics['sec_modifier']
+        self.covered_devices = covered_devices
+
     @override
     def __str__(self):
         """
