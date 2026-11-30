@@ -163,7 +163,6 @@ class NW_Node:
             self.metrics[metric_key][key] = metric_details[key]
 
 
-
     def __str__(self):
         """
         Returns a string representation of this NW_Node
@@ -333,6 +332,8 @@ class NW_Node:
 
 
 class NW_Sec_Device(NW_Node):
+    DEVICE_TYPES = ('Firewall', 'IPS', 'IDS', 'Router')
+
 
     def __init__(self, device_type, device_ip, base_sec_level, risk_level, sec_modifier, covered_devices = [], connections = [], current_security_level = None):
         """
@@ -354,7 +355,7 @@ class NW_Sec_Device(NW_Node):
         """
         if type(device_type) != str:
             raise TypeError('device_type should be a string')
-        if device_type not in NW_Node.DEVICE_TYPES:
+        if device_type not in NW_Sec_Device.DEVICE_TYPES:
             raise ValueError('device_type must be an approved type')
         if type(device_ip) != list:
             raise TypeError('device_ip should be a list')
