@@ -68,7 +68,7 @@ class NW_Node:
     def __init__(self, device_type, device_ip, metrics, connections = []):
         """
         :type device_type: str
-        :type device_ip: list<int>
+        :type device_ip: list
         :type metrics: dict
         :type connections: list< tuple<destination_ip:list<int>, cost:int, bandwidth:int, connection_type:str, source_port:int > >
 
@@ -114,9 +114,55 @@ class NW_Node:
         """
         if type(metric_key) != str:
             raise TypeError('given metric_key is not a string')
+        if metric_key not in self.metrics:
+            raise ValueError('given metric_key {} does not exist'.format(metric_key))
         return self.metrics[metric_key]
 
         #TODO: Add call to function to send update signal to simulation observer
+
+    def set_metric(self, metric_dict:dict):
+        """
+        Function to replace the current metric dict with the given dictionary
+        :type metric_dict: dict
+        :param metric_dict: new dict to replace with
+        """
+        if type(metric_dict) != dict:
+            raise TypeError('given metric_dict is not a dict')
+        self.metrics = metric_dict
+
+    def add_metric(self, metric_key:str, metric_details:dict):
+        """
+        Function to add a metric to the current metric dict
+        :param metric_key: str key to assign the metric to
+        :param metric_details: a dict with the various details regarding the new metric
+        :raises: ValueError if metric_key is the same as an already existing key in metric_dict
+        """
+        if type(metric_key) != str:
+            raise TypeError('given metric_key is not a string')
+        if type(metric_details) != dict:
+            raise TypeError('given metric_details is not a dict')
+        if metric_key in self.metrics:
+            raise ValueError('given metric_key {} already exists'.format(metric_key))
+        self.metrics[metric_key] = metric_details
+
+    def update_metric(self, metric_key:str, metric_details:dict):
+        """
+        Function to update the current metric dict
+        :param metric_key: given metric to update
+        :param metric_details: dictionary containing the details of the metric to update
+        \nNote: function will update any details with a matching key, or will **Add the key and details to the metric**
+        """
+        if type(metric_key) != str:
+            raise TypeError('given metric_key is not a string')
+        if type(metric_details) != dict:
+            raise TypeError('given metric_details is not a dict')
+        if metric_key not in self.metrics:
+            raise ValueError('given metric_key {} does not exist'.format(metric_key))
+        #TODO: Maybe change to only modify existing details only, and not add new details
+        for key in metric_details:
+            self.metrics[metric_key][key] = metric_details[key]
+
+
 
     def __str__(self):
         """
