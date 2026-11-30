@@ -10,6 +10,61 @@ class NW_Node:
     DEVICE_TYPES = ('PC', 'Laptop', 'Mobile','Router', 'Switch','Server')
     VALID_CONNECTION_TYPES = ('TCP','UDP')
 
+    def __init__(self, device_type, device_ip, base_sec_level, risk_level, connections=[], current_security_level=None):
+        """
+        :type device_type: str
+        :type device_ip: list<int>
+        :type base_sec_level: float
+        :type risk_level: float
+        :type connections: list< tuple<destination_ip:list<int>, cost:int, bandwidth:int, connection_type:str, source_port:int > >
+        :type current_security_level: float or None
+
+        :param device_type: str that states what type of network-connected device is represnted by this node
+        :param device_ip: a 4-element list consisting of integers between 0 and 255 (inclusive), acting as a unique identifier
+        :param base_sec_level: a float that acts as the default value for this node's security_level field
+        :param risk_level: a float that acts as the target value that this node's security_level should be
+        :param connections: a list of tuples that contain all info regarding a connection from this node to another node on the network
+        """
+        # TODO: Check that parameter values are valid
+        # check parameter types
+        if type(device_type) != str:
+            raise TypeError('given device type is not a string')
+        if type(device_ip) != list:
+            raise TypeError('given device ip is not a list')
+        if type(base_sec_level) != float:
+            raise TypeError('given base sec_level is not a float')
+        if type(risk_level) != float:
+            raise TypeError('given risk_level is not a float')
+        # it is okay if None is given for connections; assume empty connections list is needed
+        if connections is None:
+            connections = []
+        if type(connections) != list:
+            raise TypeError('given connections is not a list')
+
+        # check that given parameters are within proper value ranges
+        for byte in device_ip:
+            if type(byte) != int:
+                raise TypeError('given device ip {} does not contain integers'.format(device_ip))
+            if byte < 0 or byte > 255:
+                raise ValueError(
+                    'given device ip {} does not contain only integers between 0 and 255 (inclusive)'.format(device_ip))
+
+        if type(current_security_level) != float and current_security_level is not None:
+            raise TypeError('given current_security_level is not a float or None')
+
+        # Input validation passed, can now instantiate object fields
+        self.device_type = device_type
+        self.device_ip = device_ip
+        self.base_sec_level = base_sec_level
+        self.security_level = base_sec_level
+        self.risk_level = risk_level
+        self.connections = connections
+
+        if current_security_level is not None:
+            self.security_level = current_security_level
+
+        # TODO: Add call to function to send update signal to simulation observer
+
     def __init__(self, device_type, device_ip, metrics, connections = []):
         """
         :type device_type: str
