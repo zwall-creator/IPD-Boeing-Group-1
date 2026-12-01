@@ -77,14 +77,17 @@ def quantum_status():
 
 @app.get("/runs")
 def get_runs():
-    """Return the 20 most recent simulation runs with their results."""
-    runs = db.get_runs(limit=20)
-    # Convert datetime objects to ISO strings for JSON serialisation
+    """Return saved runs for the signed-in user and optional scenario."""
+    user_id = request.args.get("user_id")
+    scenario_id = request.args.get("scenario_id")
+    runs = db.get_runs(user_id=user_id, scenario_id=scenario_id, limit=request.args.get("limit", 20))
     for run in runs:
         for key in ("started_at", "completed_at"):
             if run.get(key) is not None:
                 run[key] = run[key].isoformat()
-    return jsonify(runs)
+    # The frontend reads result.runs, so return an object rather than a raw
+    # array. A raw array made successful history requests appear empty.
+    return jsonify(runs=runs)
 
 
 @app.get("/events/stream")
@@ -174,12 +177,19 @@ def run_simulation():
         "bandwidthWeight": body.get("bandwidthWeight", 50),
         "riskThreshold":   body.get("riskThreshold", 30),
     }
+    user_id = body.get("user_id")
+    scenario_id = body.get("scenario_id")
+    scenario_id = db.ensure_scenario(
+        user_id=user_id,
+        topology=network_payload["topology"],
+        scenario_id=scenario_id,
+    )
     # Capture topology from request body (may be empty — solvers fall back to toy network)
-    req_nodes = body.get("nodes", [])
-    req_edges = body.get("edges", [])
+    req_nodes = network_payload["topology"]["nodes"]
+    req_edges = network_payload["topology"]["edges"]
 
     def _run_classical():
-        run_id = db.insert_run("classical", opt_params)
+        run_id = db.insert_run("classical", opt_params, scenario_id)
         _broadcast("simulation.started", {"solver": "classical", "params": opt_params, "run_id": run_id})
 
         # Step 1 — build the problem
@@ -237,14 +247,23 @@ def run_simulation():
         _broadcast("simulation.progress", {"step": 7, "total": 7, "message": msg})
         db.insert_log(run_id, 7, 7, msg)
 
-        db.insert_result(run_id, {
-            "backend":      "classical_exhaustive",
-            "used_ibm":     False,
-            "shots":        None,
-            "counts":       {"placement": placement_str},
-            "execution_ms": None,
+        db.complete_run(run_id, status, {
+            "solver": "classical",
+            "summary": f"Classical simulation complete - result: {status.upper()}",
+            "placement": classical_result["placement"],
+            "qubo_cost": classical_result["qubo_cost"],
+            "strategy": classical_result["strategy"],
+            "valid": validation["valid"],
+            "violations": validation["violations"],
+            "warnings": validation["warnings"],
+            "parameters": opt_params,
+            "metrics": {
+                "qubo_cost": classical_result["qubo_cost"],
+                "nodes": len(req_nodes),
+                "edges": len(req_edges),
+            },
+            "backend": "classical_exhaustive",
         })
-        db.update_run_status(run_id, status)
         _broadcast("simulation.done", {
             "solver":     "classical",
             "status":     status,
@@ -258,7 +277,7 @@ def run_simulation():
         })
 
     def _run_quantum():
-        run_id = db.insert_run("quantum", opt_params)
+        run_id = db.insert_run("quantum", opt_params, scenario_id)
         _broadcast("simulation.started", {
             "solver": "quantum", "params": opt_params, "run_id": run_id,
             "topology": network_payload["topology"],
@@ -352,14 +371,29 @@ def run_simulation():
         if quantum_result.get("error") and not quantum_result.get("used_ibm"):
             final_status = "fallback"
 
-        db.insert_result(run_id, {
-            "backend":      quantum_result["backend"],
-            "used_ibm":     quantum_result["used_ibm"],
-            "shots":        1024,
-            "counts":       quantum_result.get("all_counts", {}),
-            "execution_ms": None,
+        db.complete_run(run_id, final_status, {
+            "solver": "quantum",
+            "summary": f"Quantum simulation complete - result: {final_status.upper()}",
+            "placement": quantum_result["placement"],
+            "qubo_cost": quantum_result["qubo_cost"],
+            "confidence": quantum_result["confidence"],
+            "backend": quantum_result["backend"],
+            "used_ibm": quantum_result["used_ibm"],
+            "shots": 1024,
+            "counts": quantum_result.get("all_counts", {}),
+            "error": quantum_result.get("error"),
+            "comparison": comparison,
+            "valid": validation["valid"],
+            "violations": validation["violations"],
+            "warnings": validation["warnings"],
+            "parameters": opt_params,
+            "metrics": {
+                "qubo_cost": quantum_result["qubo_cost"],
+                "confidence": quantum_result["confidence"],
+                "nodes": len(req_nodes),
+                "edges": len(req_edges),
+            },
         })
-        db.update_run_status(run_id, final_status, quantum_result.get("error"))
 
         _broadcast("simulation.done", {
             "solver":           "quantum",
@@ -389,4 +423,5 @@ def run_simulation():
         params=opt_params,
         topology=network_payload["topology"],
         state_string=network_payload["state_string"],
+        scenario_id=scenario_id,
     )
