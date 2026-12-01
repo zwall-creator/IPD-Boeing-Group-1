@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import cytoscape from "cytoscape";
 import { STYLE } from "../graph/canvasStyle";
-import { topologyToElements } from "../graph/networkSerializer";
+import { deserializeNetwork } from "../graph/networkSerializer";
 import "./SimulationFrame.css";
 
 // Editor style and frame-only rules
@@ -53,7 +53,7 @@ export default function SimulationFrame({ run }) {
   useEffect(() => {
     const cy = cyRef.current;
     cy.elements().remove();
-    cy.add(topologyToElements(snapshot));
+    cy.add(deserializeNetwork(snapshot));
     fitToFrame(cy);
   }, [snapshot]);
 
