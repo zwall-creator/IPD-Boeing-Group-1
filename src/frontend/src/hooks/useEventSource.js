@@ -136,12 +136,19 @@ export function useEventSource() {
     }
   }, []);
 
-  const runSim = useCallback(async (solver = 'classical', optParams = {}, topology = { nodes: [], edges: [] }) => {
+  const runSim = useCallback(async (solver = 'classical', optParams = {}, topology = { nodes: [], edges: [] }, context = {}) => {
     return requestJson('/simulation/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ solver, ...optParams, topology }),
+      body: JSON.stringify({ solver, ...optParams, topology, ...context }),
     });
+  }, []);
+
+  const getRuns = useCallback(async (userId, scenarioId = '') => {
+    if (!userId) return { ok: true, runs: [] };
+    const query = new URLSearchParams({ user_id: userId });
+    if (scenarioId) query.set('scenario_id', scenarioId);
+    return requestJson(`/runs?${query.toString()}`);
   }, []);
 
   const prepareNetwork = useCallback(async (topology) => {
@@ -164,5 +171,5 @@ export function useEventSource() {
     }
   }, []);
 
-  return { events, status, backendOk, clearEvents, emitEvent, runSim, prepareNetwork, checkQuantumStatus };
+  return { events, status, backendOk, clearEvents, emitEvent, runSim, getRuns, prepareNetwork, checkQuantumStatus };
 }

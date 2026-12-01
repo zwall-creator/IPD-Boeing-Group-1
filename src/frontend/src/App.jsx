@@ -81,6 +81,16 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('ipd-theme') || 'dark');
   const [apiFeedback, setApiFeedback] = useState(null);
   const [currentRun, setCurrentRun] = useState(null);
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ipd-auth-user') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [savedRuns, setSavedRuns] = useState([]);
+  const [runsLoading, setRunsLoading] = useState(false);
+  const [runsError, setRunsError] = useState('');
 
   // Local UI logs (seed entries shown before the SSE connection is ready)
   const [localLogs, setLocalLogs] = useState([
@@ -88,7 +98,54 @@ export default function App() {
     { text: '[Backend] Computation API mapped at :8000.', variant: 'info' },
   ]);
 
-  const { events, status, backendOk, clearEvents, runSim, prepareNetwork, checkQuantumStatus } = useEventSource();
+  const { events, status, backendOk, clearEvents, runSim, getRuns, prepareNetwork, checkQuantumStatus } = useEventSource();
+
+  const refreshRuns = async () => {
+    if (!currentUser?.id) {
+      setSavedRuns([]);
+      return;
+    }
+    setRunsLoading(true);
+    setRunsError('');
+    const result = await getRuns(currentUser.id);
+    if (result?.ok) {
+      setSavedRuns(result.runs || []);
+    } else {
+      setRunsError(result?.error || 'Could not load saved simulation runs.');
+    }
+    setRunsLoading(false);
+  };
+
+  const scenarioStorageKey = currentUser?.id ? `ipd-scenario-id:${currentUser.id}` : null;
+  const getScenarioId = () => {
+    if (!scenarioStorageKey) return undefined;
+    let id = localStorage.getItem(scenarioStorageKey);
+    if (!id && crypto.randomUUID) {
+      id = crypto.randomUUID();
+      localStorage.setItem(scenarioStorageKey, id);
+    }
+    return id;
+  };
+
+  useEffect(() => {
+    const handleStorage = () => {
+      try {
+        setCurrentUser(JSON.parse(localStorage.getItem('ipd-auth-user') || 'null'));
+      } catch {
+        setCurrentUser(null);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  useEffect(() => {
+    if (activeView === 'simulation') refreshRuns();
+  }, [activeView, currentUser?.id]);
+
+  useEffect(() => {
+    if (activeView === 'simulation' && events.at(-1)?.type === 'simulation.done') refreshRuns();
+  }, [events, activeView]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -151,7 +208,10 @@ export default function App() {
       status: 'starting',
       message: 'Sending network to the backend…',
     });
-    const result = await runSim(solverType, optParams, topology);
+    const result = await runSim(solverType, optParams, topology, {
+      user_id: currentUser?.id,
+      scenario_id: getScenarioId(),
+    });
     if (!result?.ok) {
       const errorMessage = result?.error || 'Could not reach the computation service.';
       setApiFeedback({ type: 'error', message: errorMessage });
@@ -164,7 +224,18 @@ export default function App() {
     if (result?.ok && result.state_string) {
       setApiFeedback({ type: 'success', message: 'Network accepted by the simulation API.' });
       setPreparedState(result.state_string);
+      if (result.scenario_id && scenarioStorageKey) {
+        localStorage.setItem(scenarioStorageKey, result.scenario_id);
+      }
+      refreshRuns();
     }
+  };
+
+  const handleSignOut = () => {
+    // The auth page performs the provider sign-out, then leaves the user on
+    // the authentication form instead of allowing the old session to reopen.
+    localStorage.removeItem('ipd-auth-user');
+    window.location.assign('/auth.html?signout=1');
   };
 
   const handlePrepareNetwork = async () => {
@@ -269,10 +340,22 @@ export default function App() {
       {/* Top Application Bar */}
       <header className="app-header">
         <div className="header-brand">
-          <h2>IPD Simulation &amp; Computation Engine</h2>
-          <span className="badge-env">Local Dev</span>
+          <h2>OptiNet</h2>
         </div>
         <div className="header-actions">
+          <div className="account-status" aria-label={currentUser ? `Signed in as ${currentUser.display_name || currentUser.email}` : 'Not signed in'}>
+            {currentUser ? (
+              <>
+                <span className="account-status__label">Signed in as</span>
+                <strong>{currentUser.display_name || currentUser.email}</strong>
+                <button type="button" className="account-signout" onClick={handleSignOut}>
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <a href="/auth.html">Sign in</a>
+            )}
+          </div>
           <span className={`status-indicator ${statusVariant}`}>{statusLabel}</span>
           <button
             type="button"
@@ -408,6 +491,37 @@ export default function App() {
                       {preparedState && <pre className="state-preview" aria-label="Prepared simulation state">{preparedState}</pre>}
                     </div>
                     <SimulationFrame run={liveRun} />
+                    <section className="saved-runs" aria-labelledby="saved-runs-title">
+                      <div className="saved-runs__header">
+                        <h3 id="saved-runs-title">Saved runs</h3>
+                        <button type="button" className="btn-secondary" onClick={refreshRuns} disabled={runsLoading}>
+                          {runsLoading ? 'Loading...' : 'Refresh'}
+                        </button>
+                      </div>
+                      {!currentUser?.id && (
+                        <p className="saved-runs__empty">
+                          Sign in at <a href="/auth.html">/auth.html</a> to save and view runs by user.
+                        </p>
+                      )}
+                      {currentUser?.id && runsError && <p className="api-feedback api-feedback--error" role="alert">{runsError}</p>}
+                      {currentUser?.id && !runsLoading && !runsError && savedRuns.length === 0 && (
+                        <p className="saved-runs__empty">No saved runs yet. Run the current scenario to create history.</p>
+                      )}
+                      {currentUser?.id && savedRuns.length > 0 && (
+                        <div className="saved-runs__list">
+                          {savedRuns.map((run) => (
+                            <details className="saved-run" key={run.id}>
+                              <summary>
+                                <span>{run.solver} · {run.status}</span>
+                                <small>{run.started_at ? new Date(run.started_at).toLocaleString() : 'Queued'}</small>
+                              </summary>
+                              <p>{run.report_summary || 'No report summary available.'}</p>
+                              <pre aria-label={`Result for run ${run.id}`}>{JSON.stringify(run.result || {}, null, 2)}</pre>
+                            </details>
+                          ))}
+                        </div>
+                      )}
+                    </section>
                   </div>
                 )}
               </div>
