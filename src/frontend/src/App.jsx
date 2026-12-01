@@ -140,11 +140,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (activeView === 'simulation') refreshRuns();
+    if (activeView === 'reports') refreshRuns();
   }, [activeView, currentUser?.id]);
 
   useEffect(() => {
-    if (activeView === 'simulation' && events.at(-1)?.type === 'simulation.done') refreshRuns();
+    if (activeView === 'reports' && events.at(-1)?.type === 'simulation.done') refreshRuns();
   }, [events, activeView]);
 
   useEffect(() => {
@@ -186,7 +186,7 @@ export default function App() {
 
   const utilityViews = {
     simulation: ['Simulation Runs', 'Configure a solver, run the current scenario, and monitor progress in the execution log below.'],
-    reports: ['Reports', 'Completed simulation reports will appear here for review and export.'],
+    reports: ['Reports', 'Review saved simulation runs, reports, and solver results.'],
     solutions: ['Solutions', 'Saved solver solutions and recommended network changes will appear here.'],
   };
 
@@ -491,38 +491,40 @@ export default function App() {
                       {preparedState && <pre className="state-preview" aria-label="Prepared simulation state">{preparedState}</pre>}
                     </div>
                     <SimulationFrame run={liveRun} />
-                    <section className="saved-runs" aria-labelledby="saved-runs-title">
-                      <div className="saved-runs__header">
-                        <h3 id="saved-runs-title">Saved runs</h3>
-                        <button type="button" className="btn-secondary" onClick={refreshRuns} disabled={runsLoading}>
-                          {runsLoading ? 'Loading...' : 'Refresh'}
-                        </button>
-                      </div>
-                      {!currentUser?.id && (
-                        <p className="saved-runs__empty">
-                          Sign in at <a href="/auth.html">/auth.html</a> to save and view runs by user.
-                        </p>
-                      )}
-                      {currentUser?.id && runsError && <p className="api-feedback api-feedback--error" role="alert">{runsError}</p>}
-                      {currentUser?.id && !runsLoading && !runsError && savedRuns.length === 0 && (
-                        <p className="saved-runs__empty">No saved runs yet. Run the current scenario to create history.</p>
-                      )}
-                      {currentUser?.id && savedRuns.length > 0 && (
-                        <div className="saved-runs__list">
-                          {savedRuns.map((run) => (
-                            <details className="saved-run" key={run.id}>
-                              <summary>
-                                <span>{run.solver} · {run.status}</span>
-                                <small>{run.started_at ? new Date(run.started_at).toLocaleString() : 'Queued'}</small>
-                              </summary>
-                              <p>{run.report_summary || 'No report summary available.'}</p>
-                              <pre aria-label={`Result for run ${run.id}`}>{JSON.stringify(run.result || {}, null, 2)}</pre>
-                            </details>
-                          ))}
-                        </div>
-                      )}
-                    </section>
                   </div>
+                )}
+                {activeView === 'reports' && (
+                  <section className="saved-runs" aria-labelledby="saved-runs-title">
+                    <div className="saved-runs__header">
+                      <h3 id="saved-runs-title">Saved simulation runs</h3>
+                      <button type="button" className="btn-secondary" onClick={refreshRuns} disabled={runsLoading}>
+                        {runsLoading ? 'Loading...' : 'Refresh'}
+                      </button>
+                    </div>
+                    {!currentUser?.id && (
+                      <p className="saved-runs__empty">
+                        Sign in at <a href="/auth.html">/auth.html</a> to save and view reports by user.
+                      </p>
+                    )}
+                    {currentUser?.id && runsError && <p className="api-feedback api-feedback--error" role="alert">{runsError}</p>}
+                    {currentUser?.id && !runsLoading && !runsError && savedRuns.length === 0 && (
+                      <p className="saved-runs__empty">No saved runs yet. Run a scenario from Simulation Runs to create history.</p>
+                    )}
+                    {currentUser?.id && savedRuns.length > 0 && (
+                      <div className="saved-runs__list">
+                        {savedRuns.map((run) => (
+                          <details className="saved-run" key={run.id}>
+                            <summary>
+                              <span>{run.solver} · {run.status}</span>
+                              <small>{run.started_at ? new Date(run.started_at).toLocaleString() : 'Queued'}</small>
+                            </summary>
+                            <p>{run.report_summary || 'No report summary available.'}</p>
+                            <pre aria-label={`Result for run ${run.id}`}>{JSON.stringify(run.result || {}, null, 2)}</pre>
+                          </details>
+                        ))}
+                      </div>
+                    )}
+                  </section>
                 )}
               </div>
             )}
