@@ -5,6 +5,7 @@ import NetworkCanvas from './components/NetworkCanvas';
 import OptimizationControls from './components/OptimizationControls';
 import GraphToolsPanel from './components/GraphToolsPanel';
 import ConfirmDialog from './components/ConfirmDialog';
+import SimulationFrame from './components/SimulationFrame';
 import { LAYOUT_PRESETS } from './graph/layoutPresets';
 import { Sun, Moon } from 'lucide-react';
 import AccessibilityNotice from './components/AccessibilityNotice';
@@ -37,6 +38,36 @@ function formatEvent(event) {
   }
 }
 
+// Figure out run's live status from SSE events
+function getRunStatus(run, events) {
+  if (!run) return null;
+  if (run.status === 'checked') return run;
+  let { status, message } = run;
+  for (const { type, data } of events.slice(run.eventIndex)) {
+    switch (type) {
+      case 'simulation.started':
+        status = 'running';
+        message = 'Started';
+        break;
+      case 'simulation.progress':
+        status = 'running';
+        message = `Step ${data.step}/${data.total}: ${data.message}`;
+        break;
+      case 'simulation.done':
+        status = data.status === 'error' ? 'failed' : 'complete';
+        message = data.error || `Complete · status: ${data.status}`;
+        break;
+      case 'error':
+        status = 'failed';
+        message = data.message || 'The backend reported an error.';
+        break;
+      default:
+        break;
+    }
+  }
+  return { ...run, status, message };
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState('topology');
   const [solverType, setSolverType] = useState('classical');
@@ -50,6 +81,17 @@ export default function App() {
   const [preparedState, setPreparedState] = useState('');
   const [theme, setTheme] = useState(() => localStorage.getItem('ipd-theme') || 'dark');
   const [apiFeedback, setApiFeedback] = useState(null);
+  const [currentRun, setCurrentRun] = useState(null);
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ipd-auth-user') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [savedRuns, setSavedRuns] = useState([]);
+  const [runsLoading, setRunsLoading] = useState(false);
+  const [runsError, setRunsError] = useState('');
 
   // Local UI logs (seed entries shown before the SSE connection is ready)
   const [localLogs, setLocalLogs] = useState([
@@ -57,7 +99,54 @@ export default function App() {
     { text: '[Backend] Computation API mapped at :8000.', variant: 'info' },
   ]);
 
-  const { events, status, backendOk, clearEvents, runSim, prepareNetwork, checkQuantumStatus } = useEventSource();
+  const { events, status, backendOk, clearEvents, runSim, getRuns, prepareNetwork, checkQuantumStatus } = useEventSource();
+
+  const refreshRuns = async () => {
+    if (!currentUser?.id) {
+      setSavedRuns([]);
+      return;
+    }
+    setRunsLoading(true);
+    setRunsError('');
+    const result = await getRuns(currentUser.id);
+    if (result?.ok) {
+      setSavedRuns(result.runs || []);
+    } else {
+      setRunsError(result?.error || 'Could not load saved simulation runs.');
+    }
+    setRunsLoading(false);
+  };
+
+  const scenarioStorageKey = currentUser?.id ? `ipd-scenario-id:${currentUser.id}` : null;
+  const getScenarioId = () => {
+    if (!scenarioStorageKey) return undefined;
+    let id = localStorage.getItem(scenarioStorageKey);
+    if (!id && crypto.randomUUID) {
+      id = crypto.randomUUID();
+      localStorage.setItem(scenarioStorageKey, id);
+    }
+    return id;
+  };
+
+  useEffect(() => {
+    const handleStorage = () => {
+      try {
+        setCurrentUser(JSON.parse(localStorage.getItem('ipd-auth-user') || 'null'));
+      } catch {
+        setCurrentUser(null);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  useEffect(() => {
+    if (activeView === 'reports') refreshRuns();
+  }, [activeView, currentUser?.id]);
+
+  useEffect(() => {
+    if (activeView === 'reports' && events.at(-1)?.type === 'simulation.done') refreshRuns();
+  }, [events, activeView]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -96,6 +185,9 @@ export default function App() {
   const resultState = [...events].reverse()
     .find(ev => ev.type === 'simulation.done' && ev.data?.state)?.data.state;
 
+  // Latest run with its live status
+  const liveRun = getRunStatus(currentRun, events);
+
   const utilityViews = {
     simulation: ['Simulation Runs', 'Configure a solver, run the current scenario, and monitor progress in the execution log below.'],
     reports: ['Reports', 'Solver performance comparison reports with PDF export.'],
@@ -111,10 +203,23 @@ export default function App() {
       ...prev,
       { text: `[Run] Triggering ${solverType} solver… (sec:${optParams.securityWeight} cost:${optParams.costWeight} bw:${optParams.bandwidthWeight} risk:${optParams.riskThreshold})`, variant: 'info' },
     ]);
-    const result = await runSim(solverType, optParams, canvasRef.current?.getTopology());
+    const topology = canvasRef.current?.getTopology();
+    setCurrentRun({
+      snapshot: topology,
+      solver: solverType,
+      startedAt: Date.now(),
+      eventIndex: events.length,
+      status: 'starting',
+      message: 'Sending network to the backend…',
+    });
+    const result = await runSim(solverType, optParams, topology, {
+      user_id: currentUser?.id,
+      scenario_id: getScenarioId(),
+    });
     if (!result?.ok) {
       const errorMessage = result?.error || 'Could not reach the computation service.';
       setApiFeedback({ type: 'error', message: errorMessage });
+      setCurrentRun(prev => ({ ...prev, status: 'failed', message: errorMessage }));
       setLocalLogs(prev => [
         ...prev,
         { text: '[Error] Could not reach backend — is Flask running on :8000?', variant: 'error' },
@@ -123,13 +228,33 @@ export default function App() {
     if (result?.ok && result.state_string) {
       setApiFeedback({ type: 'success', message: 'Network accepted by the simulation API.' });
       setPreparedState(result.state_string);
+      if (result.scenario_id && scenarioStorageKey) {
+        localStorage.setItem(scenarioStorageKey, result.scenario_id);
+      }
+      refreshRuns();
     }
+  };
+
+  const handleSignOut = () => {
+    // The auth page performs the provider sign-out, then leaves the user on
+    // the authentication form instead of allowing the old session to reopen.
+    localStorage.removeItem('ipd-auth-user');
+    window.location.assign('/auth.html?signout=1');
   };
 
   const handlePrepareNetwork = async () => {
     setApiFeedback(null);
-    const result = await prepareNetwork(canvasRef.current?.getTopology());
+    const topology = canvasRef.current?.getTopology();
+    const result = await prepareNetwork(topology);
     if (result?.ok && result.state_string) {
+      setCurrentRun({
+        snapshot: topology,
+        solver: null,
+        startedAt: Date.now(),
+        eventIndex: events.length,
+        status: 'checked',
+        message: '',
+      });
       setPreparedState(result.state_string);
       setApiFeedback({ type: 'success', message: 'Network validated and translated for simulation.' });
       setLocalLogs((prev) => [...prev, { text: '[API] Network translated for simulation.', variant: 'success' }]);
@@ -142,6 +267,10 @@ export default function App() {
 
   // Clears system logs (originally handleReset)
   const clearLogs = () => {
+    setCurrentRun(prev => {
+      if (!prev) return null;
+      return { ...getRunStatus(prev, events), eventIndex: 0 };
+    });
     clearEvents();
     setLocalLogs([
       { text: '[System] Canvas reset.', variant: 'warn' },
@@ -215,10 +344,22 @@ export default function App() {
       {/* Top Application Bar */}
       <header className="app-header">
         <div className="header-brand">
-          <h2>IPD Simulation &amp; Computation Engine</h2>
-          <span className="badge-env">Local Dev</span>
+          <h2>OptiNet</h2>
         </div>
         <div className="header-actions">
+          <div className="account-status" aria-label={currentUser ? `Signed in as ${currentUser.display_name || currentUser.email}` : 'Not signed in'}>
+            {currentUser ? (
+              <>
+                <span className="account-status__label">Signed in as</span>
+                <strong>{currentUser.display_name || currentUser.email}</strong>
+                <button type="button" className="account-signout" onClick={handleSignOut}>
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <a href="/auth.html">Sign in</a>
+            )}
+          </div>
           <span className={`status-indicator ${statusVariant}`}>{statusLabel}</span>
           <button
             type="button"
@@ -342,28 +483,59 @@ export default function App() {
                 <p>{utilityViews[activeView][0]}</p>
                 <small>{utilityViews[activeView][1]}</small>
                 {activeView === 'simulation' && (
-                  <>
-                    {apiFeedback && (
-                      <div className={`api-feedback api-feedback--${apiFeedback.type}`} role={apiFeedback.type === 'error' ? 'alert' : 'status'} aria-live="polite">
-                        <strong>{apiFeedback.type === 'error' ? 'Network validation failed' : 'API request successful'}</strong>
-                        <span>{apiFeedback.message}</span>
+                  <div className="simulation-runs">
+                    <div className="simulation-runs__controls">
+                      {apiFeedback && (
+                        <div className={`api-feedback api-feedback--${apiFeedback.type}`} role={apiFeedback.type === 'error' ? 'alert' : 'status'} aria-live="polite">
+                          <strong>{apiFeedback.type === 'error' ? 'Network validation failed' : 'API request successful'}</strong>
+                          <span>{apiFeedback.message}</span>
+                        </div>
+                      )}
+                      <button type="button" className="btn-secondary utility-action" onClick={handlePrepareNetwork}>Check network</button>
+                      <button type="button" className="btn-primary utility-action" onClick={handleRunSimulation}>Run current scenario</button>
+                      {preparedState && <pre className="state-preview" aria-label="Prepared simulation state">{preparedState}</pre>}
+                      {resultState && (
+                        <>
+                          <small>Solver result (security devices placed)</small>
+                          <pre className="state-preview" aria-label="Result simulation state">{resultState}</pre>
+                        </>
+                      )}
+                    </div>
+                    <SimulationFrame run={liveRun} />
+                  </div>
+                )}
+                {activeView === 'reports' && (
+                  <section className="saved-runs" aria-labelledby="saved-runs-title">
+                    <div className="saved-runs__header">
+                      <h3 id="saved-runs-title">Saved simulation runs</h3>
+                      <button type="button" className="btn-secondary" onClick={refreshRuns} disabled={runsLoading}>
+                        {runsLoading ? 'Loading...' : 'Refresh'}
+                      </button>
+                    </div>
+                    {!currentUser?.id && (
+                      <p className="saved-runs__empty">
+                        Sign in at <a href="/auth.html">/auth.html</a> to save and view reports by user.
+                      </p>
+                    )}
+                    {currentUser?.id && runsError && <p className="api-feedback api-feedback--error" role="alert">{runsError}</p>}
+                    {currentUser?.id && !runsLoading && !runsError && savedRuns.length === 0 && (
+                      <p className="saved-runs__empty">No saved runs yet. Run a scenario from Simulation Runs to create history.</p>
+                    )}
+                    {currentUser?.id && savedRuns.length > 0 && (
+                      <div className="saved-runs__list">
+                        {savedRuns.map((run) => (
+                          <details className="saved-run" key={run.id}>
+                            <summary>
+                              <span>{run.solver} · {run.status}</span>
+                              <small>{run.started_at ? new Date(run.started_at).toLocaleString() : 'Queued'}</small>
+                            </summary>
+                            <p>{run.report_summary || 'No report summary available.'}</p>
+                            <pre aria-label={`Result for run ${run.id}`}>{JSON.stringify(run.result || {}, null, 2)}</pre>
+                          </details>
+                        ))}
                       </div>
                     )}
-                    <button type="button" className="btn-secondary utility-action" onClick={handlePrepareNetwork}>Prepare network API payload</button>
-                    <button type="button" className="btn-primary utility-action" onClick={handleRunSimulation}>Run current scenario</button>
-                    {preparedState && (
-                      <>
-                        <small>Input network</small>
-                        <pre className="state-preview" aria-label="Input simulation state">{preparedState}</pre>
-                      </>
-                    )}
-                    {resultState && (
-                      <>
-                        <small>Solver result (security devices placed)</small>
-                        <pre className="state-preview" aria-label="Result simulation state">{resultState}</pre>
-                      </>
-                    )}
-                  </>
+                  </section>
                 )}
               </div>
             )}

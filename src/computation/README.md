@@ -24,6 +24,6 @@ The response contains `topology` in normalized form and `state_string`, which ca
 
 ## Run a simulation
 
-`POST http://localhost:8000/simulation/run` accepts the same `topology` object alongside `solver` and the optimization weights. The response includes the normalized topology and state string, and the SSE `simulation.started` event includes both values for logging and downstream consumers.
+`POST http://localhost:8000/simulation/run` accepts the same `topology` object alongside `solver`, the optimization weights, and optional `user_id`/`scenario_id` values. When a signed-in user is supplied, the service stores the scenario, run, progress logs, report, and solver result in PostgreSQL. The response includes the normalized topology, state string, and scenario ID. The SSE `simulation.started` event includes the run ID for downstream consumers.
 
-The frontend's **Prepare network API payload** button exercises `/simulation/prepare`; **Run current scenario** sends the same topology to `/simulation/run`.
+`GET http://localhost:8000/runs?user_id=<supabase-user-id>` returns that user's saved runs, including status, timestamps, report summary, metrics, and the JSON result. The frontend's **Check network** button exercises `/simulation/prepare`; **Run current scenario** sends the same topology to `/simulation/run`; **Saved runs** displays the returned history under **Simulation Runs**.
