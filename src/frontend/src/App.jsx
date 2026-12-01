@@ -9,6 +9,7 @@ import SimulationFrame from './components/SimulationFrame';
 import { LAYOUT_PRESETS } from './graph/layoutPresets';
 import { Sun, Moon } from 'lucide-react';
 import AccessibilityNotice from './components/AccessibilityNotice';
+import ReportsView from './components/ReportsView';
 
 // Map SSE event types to a log-entry CSS variant for colour coding
 function eventToLogVariant(type) {
@@ -180,13 +181,17 @@ export default function App() {
     variant: eventToLogVariant(ev.type),
   }));
   const allLogs = [...localLogs, ...liveEntries];
+  // Newest solver result state (JSON format, from the simulation.done event), if there is one
+  const resultStateJson = [...events].reverse()
+    .find(ev => ev.type === 'simulation.done' && ev.data?.state_json)?.data.state_json;
+  const resultState = resultStateJson ? JSON.stringify(resultStateJson, null, 2) : '';
 
   // Latest run with its live status
   const liveRun = getRunStatus(currentRun, events);
 
   const utilityViews = {
     simulation: ['Simulation Runs', 'Configure a solver, run the current scenario, and monitor progress in the execution log below.'],
-    reports: ['Reports', 'Review saved simulation runs, reports, and solver results.'],
+    reports: ['Reports', 'Solver performance comparison reports with PDF export.'],
     solutions: ['Solutions', 'Saved solver solutions and recommended network changes will appear here.'],
   };
 
@@ -223,7 +228,7 @@ export default function App() {
     }
     if (result?.ok && result.state_string) {
       setApiFeedback({ type: 'success', message: 'Network accepted by the simulation API.' });
-      setPreparedState(result.state_string);
+      setPreparedState(result.state_json ? JSON.stringify(result.state_json, null, 2) : result.state_string);
       if (result.scenario_id && scenarioStorageKey) {
         localStorage.setItem(scenarioStorageKey, result.scenario_id);
       }
@@ -251,7 +256,7 @@ export default function App() {
         status: 'checked',
         message: '',
       });
-      setPreparedState(result.state_string);
+      setPreparedState(result.state_json ? JSON.stringify(result.state_json, null, 2) : result.state_string);
       setApiFeedback({ type: 'success', message: 'Network validated and translated for simulation.' });
       setLocalLogs((prev) => [...prev, { text: '[API] Network translated for simulation.', variant: 'success' }]);
     } else {
@@ -473,7 +478,8 @@ export default function App() {
                 onSelectionChange={setSelectedCount}
               />
             </div>
-            {activeView !== 'topology' && (
+            {activeView === 'reports' && <ReportsView />}
+            {activeView !== 'topology' && activeView !== 'reports' && (
               <div className="utility-view">
                 <p>{utilityViews[activeView][0]}</p>
                 <small>{utilityViews[activeView][1]}</small>
@@ -489,6 +495,12 @@ export default function App() {
                       <button type="button" className="btn-secondary utility-action" onClick={handlePrepareNetwork}>Check network</button>
                       <button type="button" className="btn-primary utility-action" onClick={handleRunSimulation}>Run current scenario</button>
                       {preparedState && <pre className="state-preview" aria-label="Prepared simulation state">{preparedState}</pre>}
+                      {resultState && (
+                        <>
+                          <small>Solver result (security devices placed)</small>
+                          <pre className="state-preview" aria-label="Result simulation state">{resultState}</pre>
+                        </>
+                      )}
                     </div>
                     <SimulationFrame run={liveRun} />
                   </div>

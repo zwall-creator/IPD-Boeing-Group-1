@@ -10,7 +10,7 @@ class NW_Node:
     DEVICE_TYPES = ('PC', 'Laptop', 'Mobile','Router', 'Switch','Server')
     VALID_CONNECTION_TYPES = ('TCP','UDP')
 
-    def __init__(self, device_type, device_ip, base_sec_level, risk_level, connections=[], current_security_level=None):
+    def __init__(self, device_type, device_ip, base_sec_level, risk_level, connections = None, current_security_level = None):
         """
         :type device_type: str
         :type device_ip: list<int>
@@ -65,45 +65,52 @@ class NW_Node:
 
         # TODO: Add call to function to send update signal to simulation observer
 
-    def __init__(self, device_type, device_ip, metrics, connections = []):
-        """
-        :type device_type: str
-        :type device_ip: list
-        :type metrics: dict
-        :type connections: list< tuple<destination_ip:list<int>, cost:int, bandwidth:int, connection_type:str, source_port:int > >
+    # def __init__(self, device_type, device_ip, metrics, connections = []):
+    #     """
+    #     :type device_type: str
+    #     :type device_ip: list
+    #     :type metrics: dict
+    #     :type connections: list< tuple<destination_ip:list<int>, cost:int, bandwidth:int, connection_type:str, source_port:int > >
 
-        :param device_type: str that states what type of network-connected device is represnted by this node
-        :param device_ip: a 4-element list consisting of integers between 0 and 255 (inclusive), acting as a unique identifier
-        :param metrics: a dictionary that maps node metrics to associated values (base_sec_level, risk_level, current_security_level, etc.)
-        :param connections: a list of tuples that contain all info regarding a connection from this node to another node on the network
-        """
-        #TODO: Check that parameter values are valid
-        #check parameter types
-        if type(device_type) != str:
-            raise TypeError('given device type is not a string')
-        if type(device_ip) != list:
-            raise TypeError('given device ip is not a list')
-        if type(metrics) != dict:
-            raise TypeError('given metrics is not a dict')
-        #it is okay if None is given for connections; assume empty connections list is needed
-        if connections is None:
-            connections = []
-        if type(connections) != list:
-            raise TypeError('given connections is not a list')
+    #     :param device_type: str that states what type of network-connected device is represnted by this node
+    #     :param device_ip: a 4-element list consisting of integers between 0 and 255 (inclusive), acting as a unique identifier
+    #     :param metrics: a dictionary that maps node metrics to associated values (base_sec_level, risk_level, current_security_level, etc.)
+    #     :param connections: a list of tuples that contain all info regarding a connection from this node to another node on the network
+    #     """
+    #     #TODO: Check that parameter values are valid
+    #     #check parameter types
+    #     if type(device_type) != str:
+    #         raise TypeError('given device type is not a string')
+    #     if type(device_ip) != list:
+    #         raise TypeError('given device ip is not a list')
+    #     if type(metrics) != dict:
+    #         raise TypeError('given metrics is not a dict')
+    #     #it is okay if None is given for connections; assume empty connections list is needed
+    #     if type(connections) != list:
+    #         raise TypeError('given connections is not a list')
 
-        #check that given parameters are within proper value ranges
-        for byte in device_ip:
-            if type(byte) != int:
-                raise TypeError('given device ip {} does not contain integers'.format(device_ip))
-            if byte < 0 or byte > 255:
-                raise ValueError('given device ip {} does not contain only integers between 0 and 255 (inclusive)'.format(device_ip))
+    #     #check that given parameters are within proper value ranges
+    #     for byte in device_ip:
+    #         if type(byte) != int:
+    #             raise TypeError('given device ip {} does not contain integers'.format(device_ip))
+    #         if byte < 0 or byte > 255:
+    #             raise ValueError('given device ip {} does not contain only integers between 0 and 255 (inclusive)'.format(device_ip))
 
+    #     if type(current_security_level) != float and current_security_level is not None:
+    #         raise TypeError('given current_security_level is not a float or None')
 
-        #Input validation passed, can now instantiate object fields
-        self.device_type = device_type
-        self.device_ip = device_ip
-        self.metrics = metrics
-        self.connections = connections
+    #     #Input validation passed, can now instantiate object fields
+    #     self.device_type = device_type
+    #     self.device_ip = device_ip
+    #     self.base_sec_level = base_sec_level
+    #     self.security_level = base_sec_level
+    #     self.risk_level = risk_level
+    #     self.connections = [] if connections == None else connections
+
+    #     if current_security_level is not None:
+    #         self.security_level = current_security_level
+    #     self.metrics = metrics
+    #     self.connections = connections
 
     def get_metric(self, metric_key):
         """
@@ -384,47 +391,47 @@ class NW_Sec_Device(NW_Node):
         self.sec_modifier = sec_modifier
         self.covered_devices = covered_devices
 
-    def __init__(self, device_type, device_ip, metrics:dict, covered_devices = [], connections = []):
-        """
-        :type device_type: str
-        :type device_ip: list<int>
-        :type metrics: dict
-        :type covered_devices: list< tuple<ip:list<int>> >
-        :type connections: list< tuple< ip:list<int>, cost:int, bandwidth:int, connection_type:str > >
+    # def __init__(self, device_type, device_ip, metrics:dict, covered_devices = [], connections = []):
+    #     """
+    #     :type device_type: str
+    #     :type device_ip: list<int>
+    #     :type metrics: dict
+    #     :type covered_devices: list< tuple<ip:list<int>> >
+    #     :type connections: list< tuple< ip:list<int>, cost:int, bandwidth:int, connection_type:str > >
 
-        :param device_type: str that states what type of network-connected device is represented by this node
-        :param device_ip: a 4-element list consisting of integers between 0 and 255 (inclusive), acting as a unique identifier
-        :param metrics: a dictionary that contains the metrics of this security device
-        :param covered_devices: a list of tuples that contain the ip  address of another node covered by this security device
-        :param connections: a list of tuples that contain all info regarding a connection from this node to another node on the network
-        """
-        if type(device_type) != str:
-            raise TypeError('device_type should be a string')
-        if device_type not in NW_Sec_Device.DEVICE_TYPES:
-            raise ValueError('device_type must be an approved type')
-        if type(device_ip) != list:
-            raise TypeError('device_ip should be a list')
-        for byte in device_ip:
-            if type(byte) != int:
-                raise TypeError('device_ip bytes should be integers')
-            if byte < 0 or byte > 255:
-                raise ValueError('device_ip bytes must be between 0 and 255')
-        if type(metrics) != dict:
-            raise TypeError('metrics must be a dict')
-        if covered_devices is None:
-            covered_devices = []
-        if type(covered_devices) != list:
-            raise TypeError('covered_devices should be a list')
-        if connections is None:
-            connections = []
-        if type(connections) != list:
-            raise TypeError('connections should be a list')
+    #     :param device_type: str that states what type of network-connected device is represented by this node
+    #     :param device_ip: a 4-element list consisting of integers between 0 and 255 (inclusive), acting as a unique identifier
+    #     :param metrics: a dictionary that contains the metrics of this security device
+    #     :param covered_devices: a list of tuples that contain the ip  address of another node covered by this security device
+    #     :param connections: a list of tuples that contain all info regarding a connection from this node to another node on the network
+    #     """
+    #     if type(device_type) != str:
+    #         raise TypeError('device_type should be a string')
+    #     if device_type not in NW_Sec_Device.DEVICE_TYPES:
+    #         raise ValueError('device_type must be an approved type')
+    #     if type(device_ip) != list:
+    #         raise TypeError('device_ip should be a list')
+    #     for byte in device_ip:
+    #         if type(byte) != int:
+    #             raise TypeError('device_ip bytes should be integers')
+    #         if byte < 0 or byte > 255:
+    #             raise ValueError('device_ip bytes must be between 0 and 255')
+    #     if type(metrics) != dict:
+    #         raise TypeError('metrics must be a dict')
+    #     if covered_devices is None:
+    #         covered_devices = []
+    #     if type(covered_devices) != list:
+    #         raise TypeError('covered_devices should be a list')
+    #     if connections is None:
+    #         connections = []
+    #     if type(connections) != list:
+    #         raise TypeError('connections should be a list')
 
 
-        NW_Node.__init__(self, device_type, device_ip, metrics, connections)
-        self.metrics = metrics
-        self.sec_modifier = self.metrics['sec_modifier']
-        self.covered_devices = covered_devices
+    #     NW_Node.__init__(self, device_type, device_ip, metrics, connections)
+    #     self.metrics = metrics
+    #     self.sec_modifier = self.metrics['sec_modifier']
+    #     self.covered_devices = covered_devices
 
     @override
     def __str__(self):
