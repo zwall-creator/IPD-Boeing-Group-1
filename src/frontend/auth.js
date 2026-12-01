@@ -28,13 +28,20 @@ function setBusy(isBusy) {
 }
 
 function setSignedIn(user) {
+  localStorage.setItem("ipd-auth-user", JSON.stringify({
+    id: user.id,
+    email: user.email ?? "",
+    display_name: user.user_metadata?.display_name ?? "",
+  }));
   form.hidden = true;
   modeButton.hidden = true;
   signOutButton.hidden = false;
   showMessage(`Signed in as ${user.email ?? "your account"}.`);
+  window.setTimeout(() => window.location.replace("/"), 350);
 }
 
 function setSignedOut() {
+  localStorage.removeItem("ipd-auth-user");
   form.hidden = false;
   modeButton.hidden = false;
   signOutButton.hidden = true;
@@ -62,13 +69,25 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
   modeButton.disabled = true;
 } else {
   supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) {
-      setSignedIn(session.user);
-    } else {
+  const isSigningOut = new URLSearchParams(window.location.search).get("signout") === "1";
+
+  if (isSigningOut) {
+    // Sign out of Supabase before attaching the normal session listener so
+    // an existing provider session cannot immediately redirect back home.
+    supabase.auth.signOut().finally(() => {
       setSignedOut();
-    }
-  });
+      window.history.replaceState({}, "", "/auth.html");
+      showMessage("You have signed out.");
+    });
+  } else {
+    supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        setSignedIn(session.user);
+      } else {
+        setSignedOut();
+      }
+    });
+  }
 }
 
 modeButton.addEventListener("click", () => {

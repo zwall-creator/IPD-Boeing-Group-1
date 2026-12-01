@@ -53,6 +53,5 @@ create table if not exists public.solutions (
   created_at timestamptz not null default now()
 );
 
-create index if not exists simulation_runs_scenario_id_idx on public.simulation_runs (scenario_id);
-create index if not exists logs_simulation_run_id_idx on public.logs (simulation_run_id, created_at);
-create index if not exists solutions_report_id_idx on public.solutions (report_id);
+-- Indexes are created by 03-run-history-migration.sql after compatibility
+-- handling for databases that still have the former run schema.
