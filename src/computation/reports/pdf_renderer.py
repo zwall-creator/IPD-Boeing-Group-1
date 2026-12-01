@@ -16,7 +16,7 @@ import math
 from datetime import datetime
 
 from reportlab.graphics.charts.barcharts import VerticalBarChart
-from reportlab.graphics.charts.lineplots import LinePlot
+from reportlab.graphics.charts.lineplots import LinePlotf
 from reportlab.graphics.shapes import Drawing, Line, Rect, String
 from reportlab.graphics.widgets.markers import makeMarker
 from reportlab.lib import colors
