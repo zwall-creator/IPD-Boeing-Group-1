@@ -194,8 +194,8 @@ def run_simulation():
         scenario_id=scenario_id,
     )
     # Capture topology from request body (may be empty — solvers fall back to toy network)
-    req_nodes = body.get("nodes", [])
-    req_edges = body.get("edges", [])
+    req_nodes = network_payload["topology"]["nodes"]
+    req_edges = network_payload["topology"]["edges"]
     sim = None
 
     if solver == "classical":
@@ -237,7 +237,7 @@ def run_simulation():
             app.logger.exception("classical run failed")   # full traceback in the container logs
             _broadcast("error", {"source": "classical_run", "message": str(exc),
                                  "detail": traceback.format_exc()})
-            db.update_run_status(run_id, "error", str(exc))
+            #db.update_run_status(run_id, "error", str(exc))
             _broadcast("simulation.done", {"solver": "classical", "status": "error", "error": str(exc),
                                            "params": opt_params, "run_id": run_id})
             return
@@ -394,5 +394,6 @@ def run_simulation():
         params=opt_params,
         topology=network_payload["topology"],
         state_string=network_payload["state_string"],
+        state_json=network_payload["state_json"],
         scenario_id=scenario_id,
     )

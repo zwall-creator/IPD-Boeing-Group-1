@@ -181,9 +181,10 @@ export default function App() {
     variant: eventToLogVariant(ev.type),
   }));
   const allLogs = [...localLogs, ...liveEntries];
-  // Newest solver result state string (from the simulation.done event), if there is one
-  const resultState = [...events].reverse()
-    .find(ev => ev.type === 'simulation.done' && ev.data?.state)?.data.state;
+  // Newest solver result state (JSON format, from the simulation.done event), if there is one
+  const resultStateJson = [...events].reverse()
+    .find(ev => ev.type === 'simulation.done' && ev.data?.state_json)?.data.state_json;
+  const resultState = resultStateJson ? JSON.stringify(resultStateJson, null, 2) : '';
 
   // Latest run with its live status
   const liveRun = getRunStatus(currentRun, events);
@@ -227,7 +228,7 @@ export default function App() {
     }
     if (result?.ok && result.state_string) {
       setApiFeedback({ type: 'success', message: 'Network accepted by the simulation API.' });
-      setPreparedState(result.state_string);
+      setPreparedState(result.state_json ? JSON.stringify(result.state_json, null, 2) : result.state_string);
       if (result.scenario_id && scenarioStorageKey) {
         localStorage.setItem(scenarioStorageKey, result.scenario_id);
       }
@@ -255,7 +256,7 @@ export default function App() {
         status: 'checked',
         message: '',
       });
-      setPreparedState(result.state_string);
+      setPreparedState(result.state_json ? JSON.stringify(result.state_json, null, 2) : result.state_string);
       setApiFeedback({ type: 'success', message: 'Network validated and translated for simulation.' });
       setLocalLogs((prev) => [...prev, { text: '[API] Network translated for simulation.', variant: 'success' }]);
     } else {

@@ -19,6 +19,7 @@ from src.simulation.NW_Structure import NW_Node, NW_Sec_Device
 from src.simulation.Simulation_Service import Simulation_Service
 from .solver_utils import covered_by
 from .classical import exec_classical
+from network_adapter import sim_to_json
 
 
 def _ip_str(ip_list):
@@ -104,6 +105,7 @@ def build_api_response(new_sim, result):
         "solver_status": result["status"],
         "objective": result["objective"],
         "state": new_sim.get_sim_state(),
+        "state_json": sim_to_json(new_sim),
         "placement": {dev_id: list(spot) for dev_id, spot in result["placement"].items()},
     }
     

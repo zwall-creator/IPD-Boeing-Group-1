@@ -6,7 +6,7 @@ import ipaddress
 import re
 from typing import Any
 
-from src.simulation.NW_Structure import NW_Node
+from src.simulation.NW_Structure import NW_Node, NW_Sec_Device
 from src.simulation.Simulation_Service import Simulation_Service
 
 VALID_DEVICE_TYPES = {"PC", "Laptop", "Cell Phone", "Mobile", "Router", "Switch", "Server"}
@@ -126,6 +126,30 @@ def normalize_topology(topology: dict[str, Any] | None) -> dict[str, list[dict[s
 
     return {"nodes": nodes, "edges": edges}
 
+def sim_to_json(sim) -> dict[str, Any]:
+    """
+    Serialize a Simulation_Service into the JSON-style state format used by
+    Simulation_Service.state_str_to_JSON (sim_id / sim_config / node_list).
+    node_type is the class name ("NW_Node" / "NW_Sec_Device") so the dict can go through json.dumps.
+    """
+    nodes = []
+    for node in sim.node_list:
+        entry = {
+            "node_type": type(node).__name__,
+            "device_type": node.device_type,
+            "device_ip": list(node.device_ip),
+            "base_sec_level": node.base_sec_level,
+            "security_level": node.security_level,
+            "risk_level": node.risk_level,
+        }
+        if isinstance(node, NW_Sec_Device):
+            entry["sec_modifier"] = node.sec_modifier
+            entry["covered_devices"] = Simulation_Service.get_JSON_covered_devices(node.covered_devices)
+        entry["connections"] = Simulation_Service.get_JSON_connections(node.connections)
+        nodes.append(entry)
+    return {"sim_id": sim.sim_id, "sim_config": sim.sim_config, "node_list": nodes}
+
+
 def to_state_string(topology, sim_id=1):
     return build_simulation(topology, sim_id).get_sim_state()
 
@@ -162,4 +186,5 @@ def to_state_string_old(topology: dict[str, list[dict[str, Any]]], sim_id: str =
 
 def prepare_network(topology: dict[str, Any] | None, sim_id: str = "frontend") -> dict[str, Any]:
     normalized = normalize_topology(topology)
-    return {"topology": normalized, "state_string": to_state_string(normalized, sim_id)}
+    sim = build_simulation(normalized, sim_id)
+    return {"topology": normalized, "state_string": sim.get_sim_state(), "state_json": sim_to_json(sim)}
