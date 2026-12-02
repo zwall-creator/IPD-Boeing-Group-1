@@ -141,11 +141,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (activeView === 'reports') refreshRuns();
+    if (activeView === 'solutions') refreshRuns();
   }, [activeView, currentUser?.id]);
 
   useEffect(() => {
-    if (activeView === 'reports' && events.at(-1)?.type === 'simulation.done') refreshRuns();
+    if (activeView === 'solutions' && events.at(-1)?.type === 'simulation.done') refreshRuns();
   }, [events, activeView]);
 
   useEffect(() => {
@@ -192,7 +192,7 @@ export default function App() {
   const utilityViews = {
     simulation: ['Simulation Runs', 'Configure a solver, run the current scenario, and monitor progress in the execution log below.'],
     reports: ['Reports', 'Solver performance comparison reports with PDF export.'],
-    solutions: ['Solutions', 'Saved solver solutions and recommended network changes will appear here.'],
+    solutions: ['Solutions', 'Review saved simulation runs and solver results.'],
   };
 
   // ------------------------------------------------------------------
@@ -505,7 +505,7 @@ export default function App() {
                     <SimulationFrame run={liveRun} />
                   </div>
                 )}
-                {activeView === 'reports' && (
+                {activeView === 'solutions' && (
                   <section className="saved-runs" aria-labelledby="saved-runs-title">
                     <div className="saved-runs__header">
                       <h3 id="saved-runs-title">Saved simulation runs</h3>
@@ -515,7 +515,7 @@ export default function App() {
                     </div>
                     {!currentUser?.id && (
                       <p className="saved-runs__empty">
-                        Sign in at <a href="/auth.html">/auth.html</a> to save and view reports by user.
+                        Sign in at <a href="/auth.html">/auth.html</a> to save and view runs by user.
                       </p>
                     )}
                     {currentUser?.id && runsError && <p className="api-feedback api-feedback--error" role="alert">{runsError}</p>}
