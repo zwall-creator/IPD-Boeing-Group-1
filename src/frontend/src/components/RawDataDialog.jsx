@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import "./RawDataDialog.css"
+import "./RawDataDialog.css";
 
 /**
  * Raw Data Dialog: popup showing a run's raw data side by side:
