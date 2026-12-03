@@ -6,6 +6,7 @@ import {
   Network,
   Router,
   Server,
+  ShieldCheck,
   Smartphone,
 } from 'lucide-react'
 
@@ -50,6 +51,9 @@ export const DEVICE_TYPES = [
 
 // Generic icon for nodes with invalid or missing device type
 export const FALLBACK_ICON_URL = toDataUrl(CircleQuestionMark)
+
+// Shield icon for security devices the solver places (simulation frame)
+export const SECURITY_ICON_URL = toDataUrl(ShieldCheck)
 
 // Icon URL for a node's device_type, unknown gives fallback icon
 export const getDeviceIconUrl = (type) => {

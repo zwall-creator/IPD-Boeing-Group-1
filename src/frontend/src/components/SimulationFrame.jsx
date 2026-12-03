@@ -2,7 +2,21 @@ import { useEffect, useRef } from "react";
 import cytoscape from "cytoscape";
 import { STYLE } from "../graph/canvasStyle";
 import { deserializeNetwork } from "../graph/networkSerializer";
+import { SECURITY_ICON_URL } from "../deviceIcons";
 import "./SimulationFrame.css";
+
+// Security devices: teal
+const SECURITY_COLOR = "#0F766E";
+
+// Name, IP, and the solved level when a result is drawn
+function frameLabel(node) {
+  const lines = [node.data("label"), node.data("device_ip")];
+  const level = node.data("level");
+  if (level !== undefined) {
+    lines.push(`L ${level}`);
+  }
+  return lines.join("\n");
+}
 
 // Editor style and frame-only rules
 const FRAME_STYLE = [
@@ -10,8 +24,23 @@ const FRAME_STYLE = [
   {
     selector: "node",
     style: {
-      label: (node) => `${node.data("label")}\n${node.data("device_ip")}`,
+      label: frameLabel,
       "text-wrap": "wrap",
+    },
+  },
+  { // Security Device: octagon, shield icon, teal
+    selector: "node.security-device",
+    style: {
+      shape: "octagon",
+      "background-color": SECURITY_COLOR,
+      "background-image": SECURITY_ICON_URL,
+    },
+  },
+  { // Secured Edge: teal outline
+    selector: "edge.secured-link",
+    style: {
+      "line-outline-width": 4,
+      "line-outline-color": SECURITY_COLOR,
     },
   },
   { selector: "core", style: { "active-bg-opacity": 0 } },
