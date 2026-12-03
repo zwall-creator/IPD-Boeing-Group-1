@@ -4,7 +4,9 @@
   --vt-maroon-dark: #6e1935; /* filled for hover over maroon buttons */
   --vt-maroon-tint: #f3e8ec; /* background for hover over maroon buttons */
   --vt-orange: #e5751f;
+  --vt-orange-tint: #fff7ed; /* background for warnings */
   --hokie-stone: #75787b;
+  --security-teal: #0f766e; /* security devices */
   --text: #1f2933;
   --text-muted: #4b5563;
   --error: #b42318;

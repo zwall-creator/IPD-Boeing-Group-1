@@ -6,6 +6,7 @@ import OptimizationControls from './components/OptimizationControls';
 import GraphToolsPanel from './components/GraphToolsPanel';
 import ConfirmDialog from './components/ConfirmDialog';
 import SimulationFrame from './components/SimulationFrame';
+import RawDataDialog from './components/RawDataDialog';
 import { LAYOUT_PRESETS } from './graph/layoutPresets';
 import { Sun, Moon } from 'lucide-react';
 import AccessibilityNotice from './components/AccessibilityNotice';
@@ -42,7 +43,7 @@ function formatEvent(event) {
 function getRunStatus(run, events) {
   if (!run) return null;
   if (run.status === 'checked') return run;
-  let { status, message } = run;
+  let { status, message, result } = run;
   for (const { type, data } of events.slice(run.eventIndex)) {
     switch (type) {
       case 'simulation.started':
@@ -56,6 +57,9 @@ function getRunStatus(run, events) {
       case 'simulation.done':
         status = data.status === 'error' ? 'failed' : 'complete';
         message = data.error || `Complete · status: ${data.status}`;
+        if (status === 'complete') {
+          result = data;
+        }
         break;
       case 'error':
         status = 'failed';
@@ -65,7 +69,7 @@ function getRunStatus(run, events) {
         break;
     }
   }
-  return { ...run, status, message };
+  return { ...run, status, message, result };
 }
 
 export default function App() {
@@ -141,11 +145,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (activeView === 'reports') refreshRuns();
+    if (activeView === 'solutions') refreshRuns();
   }, [activeView, currentUser?.id]);
 
   useEffect(() => {
-    if (activeView === 'reports' && events.at(-1)?.type === 'simulation.done') refreshRuns();
+    if (activeView === 'solutions' && events.at(-1)?.type === 'simulation.done') refreshRuns();
   }, [events, activeView]);
 
   useEffect(() => {
@@ -168,6 +172,7 @@ export default function App() {
   const [graphMode, setGraphMode] = useState('select');
   const [selectedCount, setSelectedCount] = useState(0);
   const [confirmRequest, setConfirmRequest] = useState(null); // Pending confirmation popup: null = close, {message, onConfirm} = show
+  const [rawDataOpen, setRawDataOpen] = useState(false);
 
   // Scroll the log console to the bottom whenever new entries arrive
   const logEndRef = useRef(null);
@@ -181,18 +186,17 @@ export default function App() {
     variant: eventToLogVariant(ev.type),
   }));
   const allLogs = [...localLogs, ...liveEntries];
-  // Newest solver result state (JSON format, from the simulation.done event), if there is one
-  const resultStateJson = [...events].reverse()
-    .find(ev => ev.type === 'simulation.done' && ev.data?.state_json)?.data.state_json;
-  const resultState = resultStateJson ? JSON.stringify(resultStateJson, null, 2) : '';
 
   // Latest run with its live status
   const liveRun = getRunStatus(currentRun, events);
 
+  // Current run's solver result as text for the raw data popup
+  const resultText = liveRun?.result ? JSON.stringify(liveRun.result, null, 2) : '';
+
   const utilityViews = {
     simulation: ['Simulation Runs', 'Configure a solver, run the current scenario, and monitor progress in the execution log below.'],
     reports: ['Reports', 'Solver performance comparison reports with PDF export.'],
-    solutions: ['Solutions', 'Saved solver solutions and recommended network changes will appear here.'],
+    solutions: ['Solutions', 'Review saved simulation runs and solver results.'],
   };
 
   // ------------------------------------------------------------------
@@ -494,18 +498,12 @@ export default function App() {
                       )}
                       <button type="button" className="btn-secondary utility-action" onClick={handlePrepareNetwork}>Check network</button>
                       <button type="button" className="btn-primary utility-action" onClick={handleRunSimulation}>Run current scenario</button>
-                      {preparedState && <pre className="state-preview" aria-label="Prepared simulation state">{preparedState}</pre>}
-                      {resultState && (
-                        <>
-                          <small>Solver result (security devices placed)</small>
-                          <pre className="state-preview" aria-label="Result simulation state">{resultState}</pre>
-                        </>
-                      )}
+                      <button type="button" className="btn-secondary utility-action" onClick={() => setRawDataOpen(true)} disabled={!preparedState}>View Raw Data</button>
                     </div>
                     <SimulationFrame run={liveRun} />
                   </div>
                 )}
-                {activeView === 'reports' && (
+                {activeView === 'solutions' && (
                   <section className="saved-runs" aria-labelledby="saved-runs-title">
                     <div className="saved-runs__header">
                       <h3 id="saved-runs-title">Saved simulation runs</h3>
@@ -515,7 +513,7 @@ export default function App() {
                     </div>
                     {!currentUser?.id && (
                       <p className="saved-runs__empty">
-                        Sign in at <a href="/auth.html">/auth.html</a> to save and view reports by user.
+                        Sign in at <a href="/auth.html">/auth.html</a> to save and view runs by user.
                       </p>
                     )}
                     {currentUser?.id && runsError && <p className="api-feedback api-feedback--error" role="alert">{runsError}</p>}
@@ -577,6 +575,13 @@ export default function App() {
         message={confirmRequest?.message}
         onConfirm={handleConfirm}
         onCancel={handleCancel}
+      />
+      {/* Raw run data popup */}
+      <RawDataDialog
+        open={rawDataOpen}
+        networkText={preparedState}
+        resultText={resultText}
+        onClose={() => setRawDataOpen(false)}
       />
     </div>
   );

@@ -45,23 +45,17 @@ export function serializeNetwork(cy) {
   return { nodes, edges };
 }
 
-/** Convert a saved topology back into cytoscape elements */
-export function topologyToElements(topology) {
+/** Convert serializeNetwork's JSON back into cytoscape elements */
+export function deserializeNetwork(topology) {
   if (!topology) return [];
-  const nodes = topology.nodes.map((node) => ({
+  const nodes = topology.nodes.map(({ position, ...data }) => ({
     group: 'nodes',
-    data: {
-      id: node.id,
-      label: node.label,
-      device_type: node.device_type,
-      custom_image: node.custom_image,
-      device_ip: node.device_ip,
-    },
-    position: { ...node.position },
+    data: data,
+    position: { ...position },
   }));
   const edges = topology.edges.map((edge) => ({
     group: 'edges',
-    data: { id: edge.id, source: edge.source, target: edge.target },
+    data: { ...edge },
   }));
   return [...nodes, ...edges];
 }

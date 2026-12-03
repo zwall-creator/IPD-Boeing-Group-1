@@ -1,8 +1,23 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useMemo } from "react";
 import cytoscape from "cytoscape";
 import { STYLE } from "../graph/canvasStyle";
-import { topologyToElements } from "../graph/networkSerializer";
+import { deserializeNetwork } from "../graph/networkSerializer";
+import { resultToElements } from "../graph/resultAdapter";
+import { SECURITY_ICON_URL } from "../deviceIcons";
 import "./SimulationFrame.css";
+
+// Security devices: teal
+const SECURITY_COLOR = "#0F766E";
+
+// Name, IP, and the solved level when a result is drawn
+function frameLabel(node) {
+  const lines = [node.data("label"), node.data("device_ip")];
+  const level = node.data("level");
+  if (level !== undefined) {
+    lines.push(`Level: ${level}`);
+  }
+  return lines.join("\n");
+}
 
 // Editor style and frame-only rules
 const FRAME_STYLE = [
@@ -10,8 +25,24 @@ const FRAME_STYLE = [
   {
     selector: "node",
     style: {
-      label: (node) => `${node.data("label")}\n${node.data("device_ip")}`,
+      label: frameLabel,
       "text-wrap": "wrap",
+    },
+  },
+  { // Security Device: octagon, shield icon, teal
+    selector: "node.security-device",
+    style: {
+      shape: "octagon",
+      "background-color": SECURITY_COLOR,
+      "background-image": SECURITY_ICON_URL,
+    },
+  },
+  { // Secured Edge: teal outline
+    selector: "edge.secured-link",
+    style: {
+      "line-outline-width": 1,
+      "line-outline-color": SECURITY_COLOR,
+      "target-arrow-color": SECURITY_COLOR,
     },
   },
   { selector: "core", style: { "active-bg-opacity": 0 } },
@@ -48,14 +79,23 @@ export default function SimulationFrame({ run }) {
   }, []);
 
   const snapshot = run?.snapshot;
+  const result = run?.result;
 
-  // Draw the run's network whenever a new snapshot arrives
+  // Draw the sent result on the network
+  const drawing = useMemo(() => {
+    if (result) {
+      return resultToElements(result, snapshot);
+    }
+    return { elements: deserializeNetwork(snapshot), warnings: [] };
+  }, [result, snapshot]);
+
+  // Draw the run's network whenever a new drawing arrives
   useEffect(() => {
     const cy = cyRef.current;
     cy.elements().remove();
-    cy.add(topologyToElements(snapshot));
+    cy.add(drawing.elements);
     fitToFrame(cy);
-  }, [snapshot]);
+  }, [drawing]);
 
   // Start time
   const startTime = run ? new Date(run.startedAt).toLocaleTimeString() : "";
@@ -71,6 +111,13 @@ export default function SimulationFrame({ run }) {
           {` · ${startTime} · ${run.status}`}
           {run.status === "failed" && ` — ${run.message}`}
         </div>
+      )}
+      {drawing.warnings.length > 0 && (
+        <ul className="simulation-frame__warnings" aria-label="Result warnings">
+          {drawing.warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
       )}
       <div className="simulation-frame__canvas">
         <div ref={containerRef} className="simulation-frame__graph" />
