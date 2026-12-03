@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useMemo } from "react";
 import cytoscape from "cytoscape";
 import { STYLE } from "../graph/canvasStyle";
 import { deserializeNetwork } from "../graph/networkSerializer";
+import { resultToElements } from "../graph/resultAdapter";
 import { SECURITY_ICON_URL } from "../deviceIcons";
 import "./SimulationFrame.css";
 
@@ -77,14 +78,23 @@ export default function SimulationFrame({ run }) {
   }, []);
 
   const snapshot = run?.snapshot;
+  const result = run?.result;
 
-  // Draw the run's network whenever a new snapshot arrives
+  // Draw the sent result on the network
+  const drawing = useMemo(() => {
+    if (result) {
+      return resultToElements(result, snapshot);
+    }
+    return { elements: deserializeNetwork(snapshot), warnings: [] };
+  }, [result, snapshot]);
+
+  // Draw the run's network whenever a new drawing arrives
   useEffect(() => {
     const cy = cyRef.current;
     cy.elements().remove();
-    cy.add(deserializeNetwork(snapshot));
+    cy.add(drawing.elements);
     fitToFrame(cy);
-  }, [snapshot]);
+  }, [drawing]);
 
   // Start time
   const startTime = run ? new Date(run.startedAt).toLocaleTimeString() : "";
@@ -100,6 +110,13 @@ export default function SimulationFrame({ run }) {
           {` · ${startTime} · ${run.status}`}
           {run.status === "failed" && ` — ${run.message}`}
         </div>
+      )}
+      {drawing.warnings.length > 0 && (
+        <ul className="simulation-frame__warnings" aria-label="Result warnings">
+          {drawing.warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
       )}
       <div className="simulation-frame__canvas">
         <div ref={containerRef} className="simulation-frame__graph" />

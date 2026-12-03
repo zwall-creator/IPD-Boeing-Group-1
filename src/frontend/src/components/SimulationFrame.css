@@ -29,6 +29,17 @@
   text-transform: capitalize;
 }
 
+.simulation-frame__warnings {
+  max-height: 6em;
+  margin: 0;
+  padding: 6px 10px 6px 28px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
+  border-left: 4px solid var(--vt-orange);
+  background-color: var(--vt-orange-tint);
+  font-size: 13px;
+}
+
 .simulation-frame__canvas {
   position: relative;
   flex: 1;
