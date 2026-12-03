@@ -14,7 +14,7 @@ function frameLabel(node) {
   const lines = [node.data("label"), node.data("device_ip")];
   const level = node.data("level");
   if (level !== undefined) {
-    lines.push(`L ${level}`);
+    lines.push(`Level: ${level}`);
   }
   return lines.join("\n");
 }
@@ -40,8 +40,9 @@ const FRAME_STYLE = [
   { // Secured Edge: teal outline
     selector: "edge.secured-link",
     style: {
-      "line-outline-width": 4,
+      "line-outline-width": 1,
       "line-outline-color": SECURITY_COLOR,
+      "target-arrow-color": SECURITY_COLOR,
     },
   },
   { selector: "core", style: { "active-bg-opacity": 0 } },

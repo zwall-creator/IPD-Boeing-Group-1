@@ -42,7 +42,7 @@ function formatEvent(event) {
 function getRunStatus(run, events) {
   if (!run) return null;
   if (run.status === 'checked') return run;
-  let { status, message } = run;
+  let { status, message, result } = run;
   for (const { type, data } of events.slice(run.eventIndex)) {
     switch (type) {
       case 'simulation.started':
@@ -56,6 +56,9 @@ function getRunStatus(run, events) {
       case 'simulation.done':
         status = data.status === 'error' ? 'failed' : 'complete';
         message = data.error || `Complete · status: ${data.status}`;
+        if (status === 'complete') {
+          result = data;
+        }
         break;
       case 'error':
         status = 'failed';
@@ -65,7 +68,7 @@ function getRunStatus(run, events) {
         break;
     }
   }
-  return { ...run, status, message };
+  return { ...run, status, message, result };
 }
 
 export default function App() {
