@@ -1,0 +1,50 @@
+.raw-data-dialog {
+  width: min(960px, 90vw);
+  margin: auto;
+  padding: 1.25rem;
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  border-radius: 6px;
+}
+
+/* Dims rest of page */
+.raw-data-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.raw-data-dialog__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+/* Network sent | Solver result, side by side */
+.raw-data-dialog__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.raw-data-dialog__columns h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.raw-data-dialog__columns pre {
+  height: 60vh;
+  margin: 0;
+  padding: 0.5rem;
+  overflow: auto;
+  background: #0f172a;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.raw-data-dialog > .btn-secondary {
+  display: block;
+  margin-left: auto;
+}

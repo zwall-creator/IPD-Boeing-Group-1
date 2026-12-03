@@ -6,6 +6,7 @@ import OptimizationControls from './components/OptimizationControls';
 import GraphToolsPanel from './components/GraphToolsPanel';
 import ConfirmDialog from './components/ConfirmDialog';
 import SimulationFrame from './components/SimulationFrame';
+import RawDataDialog from './components/RawDataDialog';
 import { LAYOUT_PRESETS } from './graph/layoutPresets';
 import { Sun, Moon } from 'lucide-react';
 import AccessibilityNotice from './components/AccessibilityNotice';
@@ -171,6 +172,7 @@ export default function App() {
   const [graphMode, setGraphMode] = useState('select');
   const [selectedCount, setSelectedCount] = useState(0);
   const [confirmRequest, setConfirmRequest] = useState(null); // Pending confirmation popup: null = close, {message, onConfirm} = show
+  const [rawDataOpen, setRawDataOpen] = useState(false);
 
   // Scroll the log console to the bottom whenever new entries arrive
   const logEndRef = useRef(null);
@@ -184,13 +186,12 @@ export default function App() {
     variant: eventToLogVariant(ev.type),
   }));
   const allLogs = [...localLogs, ...liveEntries];
-  // Newest solver result state (JSON format, from the simulation.done event), if there is one
-  const resultStateJson = [...events].reverse()
-    .find(ev => ev.type === 'simulation.done' && ev.data?.state_json)?.data.state_json;
-  const resultState = resultStateJson ? JSON.stringify(resultStateJson, null, 2) : '';
 
   // Latest run with its live status
   const liveRun = getRunStatus(currentRun, events);
+
+  // Current run's solver result as text for the raw data popup
+  const resultText = liveRun?.result ? JSON.stringify(liveRun.result, null, 2) : '';
 
   const utilityViews = {
     simulation: ['Simulation Runs', 'Configure a solver, run the current scenario, and monitor progress in the execution log below.'],
@@ -497,13 +498,7 @@ export default function App() {
                       )}
                       <button type="button" className="btn-secondary utility-action" onClick={handlePrepareNetwork}>Check network</button>
                       <button type="button" className="btn-primary utility-action" onClick={handleRunSimulation}>Run current scenario</button>
-                      {preparedState && <pre className="state-preview" aria-label="Prepared simulation state">{preparedState}</pre>}
-                      {resultState && (
-                        <>
-                          <small>Solver result (security devices placed)</small>
-                          <pre className="state-preview" aria-label="Result simulation state">{resultState}</pre>
-                        </>
-                      )}
+                      <button type="button" className="btn-secondary utility-action" onClick={() => setRawDataOpen(true)} disabled={!preparedState}>View Raw Data</button>
                     </div>
                     <SimulationFrame run={liveRun} />
                   </div>
@@ -580,6 +575,13 @@ export default function App() {
         message={confirmRequest?.message}
         onConfirm={handleConfirm}
         onCancel={handleCancel}
+      />
+      {/* Raw run data popup */}
+      <RawDataDialog
+        open={rawDataOpen}
+        networkText={preparedState}
+        resultText={resultText}
+        onClose={() => setRawDataOpen(false)}
       />
     </div>
   );
