@@ -72,7 +72,7 @@ export default function OptimizationControls({ params, onChange }) {
             value={value}
             onChange={handleChange(key)}
             className="opt-slider__input"
-            style={{ '--thumb-color': color, '--track-fill': color }}
+            style={{ '--thumb-color': color, '--track-fill': color, '--val': value }}
             aria-label={label}
             aria-valuemin={0}
             aria-valuemax={100}
