@@ -76,7 +76,8 @@ export default function NetworkCanvas({
     setTypeMenu(null)
     setNotice(`${preset.label} layout loaded`)
 
-    const nodes = preset.nodes.map(([type, label, x, y]) => {
+    // Security and risk levels are optional, missing ones stay Not set
+    const nodes = preset.nodes.map(([type, label, x, y, securityLevel = null, riskLevel = null]) => {
       typeCountsRef.current[type] = (typeCountsRef.current[type] ?? 0) + 1
       return {
         group: 'nodes',
@@ -86,6 +87,8 @@ export default function NetworkCanvas({
           device_type: type,
           autoLabel: false,
           ...NODE_FIELDS,
+          base_sec_level: securityLevel,
+          risk_level: riskLevel,
         },
         position: { x, y },
       }

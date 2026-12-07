@@ -3,6 +3,7 @@ import cytoscape from "cytoscape";
 import { STYLE } from "../graph/canvasStyle";
 import { deserializeNetwork } from "../graph/networkSerializer";
 import { resultToElements } from "../graph/resultAdapter";
+import { formatChange, getOptimizationSummary } from "../graph/optimizationSummary";
 import { SECURITY_ICON_URL } from "../deviceIcons";
 import "./SimulationFrame.css";
 
@@ -100,6 +101,9 @@ export default function SimulationFrame({ run }) {
   // Start time
   const startTime = run ? new Date(run.startedAt).toLocaleTimeString() : "";
 
+  // Solver status and total gap for classical runs with a placement
+  const summary = getOptimizationSummary(run);
+
   return (
     <section className="simulation-frame" aria-label="Last simulation run">
       {run && (
@@ -110,6 +114,7 @@ export default function SimulationFrame({ run }) {
           <span className="simulation-frame__solver">{run.solver ?? "Network check"}</span>
           {` · ${startTime} · ${run.status}`}
           {run.status === "failed" && ` — ${run.message}`}
+          {summary && ` · ${summary.status} · gap ${formatChange(summary.gapBefore, summary.gapAfter)}`}
         </div>
       )}
       {drawing.warnings.length > 0 && (

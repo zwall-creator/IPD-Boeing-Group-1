@@ -7,7 +7,9 @@ import GraphToolsPanel from './components/GraphToolsPanel';
 import ConfirmDialog from './components/ConfirmDialog';
 import SimulationFrame from './components/SimulationFrame';
 import RawDataDialog from './components/RawDataDialog';
+import OptimizationsDialog from './components/OptimizationsDialog';
 import { LAYOUT_PRESETS } from './graph/layoutPresets';
+import { getOptimizationSummary, getOptimizationsMessage } from './graph/optimizationSummary';
 import { Sun, Moon } from 'lucide-react';
 import AccessibilityNotice from './components/AccessibilityNotice';
 import ReportsView from './components/ReportsView';
@@ -173,6 +175,7 @@ export default function App() {
   const [selectedCount, setSelectedCount] = useState(0);
   const [confirmRequest, setConfirmRequest] = useState(null); // Pending confirmation popup: null = close, {message, onConfirm} = show
   const [rawDataOpen, setRawDataOpen] = useState(false);
+  const [optimizationsOpen, setOptimizationsOpen] = useState(false);
 
   // Scroll the log console to the bottom whenever new entries arrive
   const logEndRef = useRef(null);
@@ -192,6 +195,10 @@ export default function App() {
 
   // Current run's solver result as text for the raw data popup
   const resultText = liveRun?.result ? JSON.stringify(liveRun.result, null, 2) : '';
+
+  // Current run's changes for the optimizations popup, or one line saying why there's nothing to show
+  const optimizationSummary = getOptimizationSummary(liveRun);
+  const optimizationsMessage = optimizationSummary ? '' : getOptimizationsMessage(liveRun);
 
   const utilityViews = {
     simulation: ['Simulation Runs', 'Configure a solver, run the current scenario, and monitor progress in the execution log below.'],
@@ -499,6 +506,7 @@ export default function App() {
                       <button type="button" className="btn-secondary utility-action" onClick={handlePrepareNetwork}>Check network</button>
                       <button type="button" className="btn-primary utility-action" onClick={handleRunSimulation}>Run current scenario</button>
                       <button type="button" className="btn-secondary utility-action" onClick={() => setRawDataOpen(true)} disabled={!preparedState}>View Raw Data</button>
+                      <button type="button" className="btn-secondary utility-action" onClick={() => setOptimizationsOpen(true)}>View Optimizations</button>
                     </div>
                     <SimulationFrame run={liveRun} />
                   </div>
@@ -582,6 +590,13 @@ export default function App() {
         networkText={preparedState}
         resultText={resultText}
         onClose={() => setRawDataOpen(false)}
+      />
+      {/* Run optimizations popup */}
+      <OptimizationsDialog
+        open={optimizationsOpen}
+        summary={optimizationSummary}
+        message={optimizationsMessage}
+        onClose={() => setOptimizationsOpen(false)}
       />
     </div>
   );
