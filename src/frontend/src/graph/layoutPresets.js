@@ -1,7 +1,7 @@
 /**
  * Starter network templates for the canvas
  * Shared by NetworkCanvas and GraphToolsPanel
- * Each node is [deviceType, label, x, y]
+ * Each node is [deviceType, label, x, y], optionally followed by securityLevel, riskLevel
  * Each edge is [sourceNodeIndex, targetNodeIndex]
  */
 export const LAYOUT_PRESETS = {
@@ -29,11 +29,11 @@ export const LAYOUT_PRESETS = {
   wan: {
     label: 'Branch WAN',
     nodes: [
-      ['Router', 'HQ Router', 180, 220],
-      ['Router', 'Branch Router', 520, 120],
-      ['Router', 'Remote Router', 520, 320],
-      ['Switch', 'HQ Switch', 820, 220],
-      ['Server', 'Application Server', 1030, 220],
+      ['Router', 'HQ Router', 180, 220, 2, 5],
+      ['Router', 'Branch Router', 520, 120, 1, 4],
+      ['Router', 'Remote Router', 520, 320, 1, 2],
+      ['Switch', 'HQ Switch', 820, 220, 2, 3],
+      ['Server', 'Application Server', 1030, 220, 1, 8],
     ],
     edges: [[0, 1], [0, 2], [0, 3], [3, 4]],
   },
