@@ -1,0 +1,70 @@
+/* Frame, title and Close button match the Raw Data dialog */
+.optimizations-dialog {
+  width: min(960px, 90vw);
+  margin: auto;
+  padding: 1.25rem;
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  border-radius: 6px;
+}
+
+/* Dims rest of page */
+.optimizations-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.optimizations-dialog__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+/* Summary, devices placed, node changes stacked; scrolls for big networks */
+.optimizations-dialog__body {
+  max-height: 60vh;
+  margin-bottom: 1rem;
+  overflow: auto;
+}
+
+.optimizations-dialog__body section + section {
+  margin-top: 1rem;
+}
+
+.optimizations-dialog__body h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.optimizations-dialog__body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.optimizations-dialog__body th,
+.optimizations-dialog__body td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #475569;
+  text-align: left;
+}
+
+.optimizations-dialog__body thead th,
+.optimizations-dialog__body th[scope="row"] {
+  background: #0f172a;
+  font-weight: 600;
+}
+
+.optimizations-dialog__body th[scope="row"] {
+  width: 12rem;
+}
+
+.optimizations-dialog__note {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.optimizations-dialog > .btn-secondary {
+  display: block;
+  margin-left: auto;
+}

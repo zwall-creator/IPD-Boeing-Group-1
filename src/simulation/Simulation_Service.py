@@ -4,6 +4,7 @@
 @contributors: [Zak Wallace]
 """
 from src.simulation.NW_Structure import *
+
 import json
 class Simulation_Service:
     """
@@ -11,11 +12,11 @@ class Simulation_Service:
     Simulation_Service uses an Observer structure: updates occur when prompted by other classes
 
     """
-    def __init__(self, sim_id, node_list = list()):
+    def __init__(self, sim_id, node_list = None):
         self.sim_id = sim_id
         self.sim_state_str = ''
         self.sim_config = None
-        self.node_list = node_list
+        self.node_list = [] if node_list == None else node_list
 
     def __del__(self):
         self.sim_id = -1
@@ -112,6 +113,8 @@ class Simulation_Service:
         :raises: TypeError if source_ip and destination_ip do not exist in the simulation
         """
         #search the network for Nodes with given IP addresses
+        print(source_ip)
+        print(destination_ip)
         src_node = self.search_for_node(source_ip)
         dest_node = self.search_for_node(destination_ip)
         #if a given IP address is not present in the simulation, throw IndexErrors

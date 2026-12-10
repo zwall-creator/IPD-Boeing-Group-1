@@ -365,7 +365,7 @@ class SimStream(IOStream):
         #TODO: Implement type checking and error raising
         super(SimStream, self).__init__(f_path, read_write_type)
         self.stream_sim_id = stream_sim_id
-        self.sim = sim
+        self.sim = sim if sim is not None else Simulation_Service(stream_sim_id)
         self.sim_name = sim_name
 
     def write_save(self):
