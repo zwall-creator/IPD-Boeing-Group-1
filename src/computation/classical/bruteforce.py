@@ -10,7 +10,7 @@ compared directly by the tests.
 """
 from itertools import product
 
-from solver_utils import scale_float, covered_by
+from .solver_utils import scale_float, covered_by
 
 def exec_brute_force(nodes, links, devices):
     #same "cables" the classical solver uses for two way devices

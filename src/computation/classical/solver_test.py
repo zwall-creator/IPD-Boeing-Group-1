@@ -11,8 +11,8 @@ total gap is checked, the placement is just printed.
 """
 import sys
 
-from classical import exec_classical
-from bruteforce import exec_brute_force
+from classical.classical import exec_classical
+from classical.bruteforce import exec_brute_force
 
 
 def node(ip, base=0.2, risk=0.5):
