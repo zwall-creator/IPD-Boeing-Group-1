@@ -4,7 +4,7 @@
 @contributors: [Zak Wallace]
 """
 from src.simulation.NW_Structure import *
-#from src.data.IO.IOStream import *
+
 import json
 class Simulation_Service:
     """
